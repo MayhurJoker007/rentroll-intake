@@ -50,7 +50,7 @@ as my [etl-qc-platform](https://github.com/MayhurJoker007/etl-qc-platform).
 
 ```
 pip install -e ".[dev]"
-./demo.sh
+bash demo.sh
 ```
 
 The demo needs no API key, because its mapping was written by hand. Some of what it prints:

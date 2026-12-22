@@ -10,6 +10,8 @@ BIG_CHANGE = Decimal("0.5")
 
 
 def run(records: list[Record], as_of: date, previous_rent: Decimal | None = None) -> list[Issue]:
+    if not records:
+        return [Issue("ERROR", "no_units", "no units were found in the file")]
     issues = []
     seen = defaultdict(list)
     for r in records:

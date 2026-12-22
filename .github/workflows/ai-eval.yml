@@ -1,0 +1,22 @@
+name: AI eval
+
+# Run by hand from the Actions tab. Needs an ANTHROPIC_API_KEY repository secret.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - run: python -m evals.run --ai
+      - run: python -m rentroll.cli propose samples/kiln_yard.xlsx --ai

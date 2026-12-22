@@ -6,7 +6,7 @@ from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from .mapping import FIELDS, Mapping
-from .reader import Row, Sheet, cell_ref, is_blank
+from .reader import SUBTOTAL, Row, Sheet, cell_ref, is_blank
 
 SQFT_TO_SQM = Decimal("0.09290304")
 PER_YEAR = {"annual": 1, "quarterly": 4, "monthly": 12}
@@ -51,14 +51,20 @@ def money(value) -> Decimal:
     if isinstance(value, bool):
         raise ValueError("not a number")
     if isinstance(value, (int, float, Decimal)):
-        return Decimal(str(value))
-    text = re.sub(r"^(GBP|EUR|USD|ZAR|[£€$R])\s*|\s*(GBP|EUR|USD|ZAR|[£€$])$", "", value.strip())
+        number = Decimal(str(value))
+        if not number.is_finite():
+            raise ValueError("not a number")
+        return number
+    text = re.sub(r"^-\s*([£€$R])", r"\1-", value.strip())
+    text = re.sub(r"^(GBP|EUR|USD|ZAR|[£€$R])\s*|\s*(GBP|EUR|USD|ZAR|[£€$])$", "", text)
     negative = text.startswith("(") and text.endswith(")")
     text = text.strip("()").strip()
     if re.fullmatch(r"-?\d{1,3}([, \u00a0]\d{3})+(\.\d+)?", text):
         text = re.sub(r"[, \u00a0]", "", text)
     elif re.fullmatch(r"-?(\d{1,3}([. \u00a0]\d{3})+|\d+),\d{1,2}", text):
         text = re.sub(r"[. \u00a0]", "", text).replace(",", ".")
+    elif re.fullmatch(r"-?[1-9]\d{0,2}\.\d{3}", text):
+        raise ValueError("could be thousands or a decimal")  # 1.234 is 1234 in much of Europe
     elif not re.fullmatch(r"-?\d+(\.\d+)?", text):
         raise ValueError("not a number")
     try:
@@ -167,9 +173,10 @@ def _record(row: Row, cols: dict, mapping: Mapping, order: str, issues: list[Iss
 
 def _check_totals(sheet, records, cols, mapping) -> list[Issue]:
     """If the file states its own total, our rows have to add up to it."""
-    if not sheet.totals:
+    totals = [t for t in sheet.totals if not SUBTOTAL.match(next(str(v) for v in t.values if not is_blank(v)))]
+    if not totals:
         return [Issue("WARN", "no_total", "the file has no total row to check against")]
-    last = sheet.totals[-1]
+    last = totals[-1]
     raw = last.values[cols["rent"]]
     if is_blank(raw):
         return [Issue("WARN", "no_total", "the total row has no rent figure", last.number)]

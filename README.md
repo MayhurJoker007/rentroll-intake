@@ -39,6 +39,7 @@ Reading and converting the figures is ordinary code.
 | `total_mismatch` | rows that don't add up to the file's own total |
 | `rent_jump` | total rent moving more than 50% since the last release, e.g. an agent switching to monthly figures |
 | `vacant_with_rent` | rent on an empty unit, often a sign the wrong rent column was picked |
+| `no_units` | a file with headers and nothing under them |
 | `duplicate_unit`, `missing_unit`, `missing_rent`, `lease_dates` | broken rows |
 | `unreadable` | `£24,8OO` typed with letter Os. Reported, not guessed |
 | `expired_lease`, `missing_lease_end`, `zero_rent`, `ignored_row`, `date_order`, `no_total` | warnings for a person to look at |

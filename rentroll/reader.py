@@ -2,6 +2,7 @@
 
 import csv
 import hashlib
+import io
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -9,7 +10,9 @@ from pathlib import Path
 from openpyxl import load_workbook
 from openpyxl.utils import get_column_letter
 
-TOTAL = re.compile(r"^\s*(grand\s+|sub-?\s*)?totals?\b", re.I)
+# "Total", "Grand total:", "Total rent", "Total for Kiln Yard", but not a tenant called "Total Fitness Ltd"
+TOTAL = re.compile(r"^\s*(grand\s+|sub[-\s]*)?totals?\s*(:|((for|rent|area)\b.*))?\s*$", re.I)
+SUBTOTAL = re.compile(r"^\s*sub", re.I)
 
 
 @dataclass
@@ -45,12 +48,23 @@ def is_blank(value) -> bool:
 
 def _grid(path: Path) -> tuple[str, list[list]]:
     if path.suffix.lower() == ".csv":
-        with path.open(newline="", encoding="utf-8-sig") as f:
-            return "csv", [list(r) for r in csv.reader(f)]
+        return "csv", _read_csv(path)
     if path.suffix.lower() in {".xlsx", ".xlsm"}:
         ws = load_workbook(path, data_only=True).worksheets[0]
         return ws.title, [list(r) for r in ws.iter_rows(values_only=True)]
     raise ValueError(f"unsupported file type: {path.suffix}")
+
+
+def _read_csv(path: Path) -> list[list]:
+    data = path.read_bytes()
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = data.decode("cp1252")  # what Excel on Windows writes for a plain CSV
+    # Whichever separator is most common in the widest line is the one in use
+    widest = max(text.splitlines(), key=lambda line: max(map(line.count, ",;\t")), default="")
+    delimiter = max(",;\t", key=widest.count)
+    return [list(r) for r in csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)]
 
 
 def _looks_like_label(value) -> bool:

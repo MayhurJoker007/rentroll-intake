@@ -10,7 +10,7 @@ import pytest
 from evals.cases import CASES
 from evals.run import score
 from evals.run import sheet as eval_sheet
-from rentroll import cli, mapping
+from rentroll import checks, cli, mapping
 from rentroll.mapping import Mapping, Proposal, problems
 from rentroll.masking import mask
 from rentroll.propose import ClaudeProposer, ProposalError, RulesProposer, propose
@@ -65,16 +65,47 @@ def test_reader_finds_table_under_title_rows():
 @pytest.mark.parametrize(
     "raw, expected",
     [("£24,500.00", "24500.00"), ("(1,200)", "-1200"), ("24 500,50", "24500.50"), ("1.234,5", "1234.5"),
-     ("R 950", "950"), (1850.5, "1850.5"), ("800 GBP", "800")],
+     ("R 950", "950"), (1850.5, "1850.5"), ("800 GBP", "800"), ("-£500", "-500")],
 )  # fmt: skip
 def test_money(raw, expected):
     assert money(raw) == Decimal(expected)
 
 
-@pytest.mark.parametrize("raw", ["£24,8OO", "12,34,56", "tbc", "1,2345", "10-12", ""])
+@pytest.mark.parametrize("raw", ["£24,8OO", "12,34,56", "1.234", float("nan"), "tbc", "1,2345", "10-12", ""])
 def test_money_refuses_to_guess(raw):
     with pytest.raises(ValueError):
         money(raw)
+
+
+HEADERS = ["Unit", "Tenant", "Lease End", "Annual Rent"]
+
+
+def write_csv(path, rows, sep=",", encoding="utf-8"):
+    path.write_bytes("\r\n".join(sep.join(r) for r in rows).encode(encoding))
+    return path
+
+
+def test_tenant_with_total_in_its_name_is_not_a_total_row(tmp_path):
+    rows = [["Tenant", "Unit", "Lease End", "Annual Rent"], ["Total Fitness Ltd", "9", "31/01/2029", "900"]]
+    s = read(write_csv(tmp_path / "a.csv", rows))
+    assert (len(s.rows), len(s.totals)) == (1, 0)
+
+
+@pytest.mark.parametrize("sep, encoding", [(";", "utf-8"), ("\t", "utf-8"), (",", "cp1252")])
+def test_csv_separators_and_windows_encoding(tmp_path, sep, encoding):
+    s = read(write_csv(tmp_path / "a.csv", [HEADERS, ["1", "Café Ltd", "31/01/2029", "900"]], sep, encoding))
+    assert s.headers == HEADERS and s.rows[0].values[1] == "Café Ltd"
+
+
+def test_subtotals_are_not_used_as_the_total(tmp_path):
+    rows = [HEADERS, ["1", "A", "31/01/2029", "900"], ["2", "B", "31/01/2029", "100"], ["Subtotal", "", "", "100"]]
+    path = write_csv(tmp_path / "a.csv", rows)
+    _, issues = convert(read(path), approved(path, RulesProposer().propose(read(path))))
+    assert [i.check for i in issues] == ["no_total"]
+
+
+def test_empty_rent_roll_is_blocked():
+    assert [i.check for i in checks.run([], date(2026, 9, 30))] == ["no_units"]
 
 
 def test_date_order_comes_from_the_whole_file():
@@ -135,8 +166,6 @@ def test_convert_keeps_units_and_origins():
 
 def test_wrong_rent_column_fails_the_total_or_vacancy_check(tmp_path):
     """If a person approves the ERV column by mistake, the vacant unit gives it away."""
-    from rentroll import checks
-
     wrong = proposal({"unit": 0, "tenant": 1, "lease_end": 4, "rent": 6})
     records, _ = convert(read(KILN), approved(KILN, wrong))
     assert "vacant_with_rent" in {i.check for i in checks.run(records, date(2026, 9, 30))}

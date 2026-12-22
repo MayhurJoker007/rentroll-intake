@@ -1,0 +1,57 @@
+{
+  "fingerprint": "145d4e2df8b5",
+  "headers": [
+    "Demise",
+    "Occupier",
+    "Term from",
+    "Break option",
+    "Term to",
+    "NIA (sq ft)",
+    "ERV pa",
+    "Passing rent pa"
+  ],
+  "proposal": {
+    "columns": [
+      {
+        "field": "unit",
+        "column": 0,
+        "sure": true,
+        "reason": "the let space"
+      },
+      {
+        "field": "tenant",
+        "column": 1,
+        "sure": true,
+        "reason": "who occupies it"
+      },
+      {
+        "field": "lease_start",
+        "column": 2,
+        "sure": true,
+        "reason": "start of the term"
+      },
+      {
+        "field": "lease_end",
+        "column": 4,
+        "sure": true,
+        "reason": "end of the term, not the break"
+      },
+      {
+        "field": "area",
+        "column": 5,
+        "sure": true,
+        "reason": "net internal area"
+      },
+      {
+        "field": "rent",
+        "column": 7,
+        "sure": true,
+        "reason": "passing rent, not ERV"
+      }
+    ],
+    "rent_basis": "annual",
+    "area_unit": "sqft"
+  },
+  "proposed_by": "by hand",
+  "approved_by": null
+}

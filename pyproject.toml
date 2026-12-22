@@ -1,0 +1,30 @@
+[project]
+name = "rentroll-intake"
+version = "0.1.0"
+description = "Turn messy rent rolls into checked, traceable tables"
+requires-python = ">=3.12"
+dependencies = ["anthropic>=2", "duckdb>=1.1", "openpyxl>=3.1", "pydantic>=2.7"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+rentroll = "rentroll.cli:main"
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["rentroll"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["SIM905"]
